@@ -514929,5 +514929,51 @@
       116
     ],
     "files": {}
+  },
+  {
+    "id": "invocation-tab-large-raw",
+    "family": "invocation",
+    "admitted": false,
+    "source": "pty",
+    "fixture": [
+      97,
+      9,
+      98,
+      10
+    ],
+    "args": [
+      "-F",
+      "-r",
+      "-x1000000000",
+      "input"
+    ],
+    "env": {},
+    "size": [
+      80,
+      24
+    ],
+    "locale": "C",
+    "events": [
+      {
+        "type": "checkpoint",
+        "ready": "a",
+        "row": 0
+      },
+      {
+        "type": "send",
+        "bytes": [
+          113
+        ]
+      }
+    ],
+    "fixture_name": [
+      105,
+      110,
+      112,
+      117,
+      116
+    ],
+    "files": {},
+    "trace_check": "captured"
   }
 ]
