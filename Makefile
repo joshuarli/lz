@@ -3,6 +3,9 @@ HOST   := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 TARGET_ENV := $(shell printf '%s' "$(TARGET)" | tr '[:lower:]-' '[:upper:]_')
 CARGO_CMD  := $(if $(findstring -linux-musl,$(TARGET)),$(shell command -v musl-cargo 2>/dev/null || printf cargo),cargo)
+KACHE_BIN_DIR ?=
+KACHE_CACHE_DIR ?=
+KACHE_DOCKER_ARGS := $(if $(KACHE_BIN_DIR),-v "$(KACHE_BIN_DIR)/kache:/usr/local/bin/kache:ro" -v "$(KACHE_BIN_DIR)/kache-engine:/usr/local/bin/kache-engine:ro" -e RUSTC_WRAPPER=kache -e KACHE_BUILD_SCRIPT_CACHE=0) $(if $(KACHE_CACHE_DIR),-v "$(KACHE_CACHE_DIR):/kache" -e KACHE_CACHE_DIR=/kache --tmpfs /kache-runtime -e KACHE_RUNTIME_DIR=/kache-runtime)
 cargo = $(if $(findstring -linux-musl,$(TARGET)),,$(if $(filter test,$(1)),CARGO_TARGET_$(TARGET_ENV)_LINKER=clang ,)) MUSL_TARGET="$(TARGET)" MUSL_BUILD_MODE="$(1)" $(CARGO_CMD)
 
 RUSTYBENCH_DEFAULT := $(CURDIR)/.work/tools/bin/rustybench
@@ -35,7 +38,7 @@ test-ci:
 ifeq ($(CI_TEST_MODE),macos)
 	cargo test --workspace --lib --tests --no-fail-fast
 else ifeq ($(CI_TEST_MODE),musl)
-	docker run --rm --init --platform "$(CI_TEST_PLATFORM)" -e CI -v "$(CURDIR):/lz" -w /lz \
+	docker run --rm --init --platform "$(CI_TEST_PLATFORM)" $(KACHE_DOCKER_ARGS) -e CI -v "$(CURDIR):/lz" -w /lz \
 		lz-builder:$(TARGET) sh -ec 'cargo clippy --workspace --all-targets -- -D warnings; make test TARGET=$(TARGET)'
 else
 	@test -x "target/$(TARGET)/dist/$(NAME)" || { echo 'run make release first' >&2; exit 1; }
