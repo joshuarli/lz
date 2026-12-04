@@ -4,7 +4,7 @@ This document is written for AI agents working on the lz codebase. It covers arc
 
 ---
 
-The roadmap, [docs/roadmap.md](docs/roadmap.md), holds all current and future work; its Status is the resume point.
+The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work.
 
 ## What lz Is
 
