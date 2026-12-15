@@ -29,10 +29,10 @@ Next: 6
 - **Fix with:** bench-pyramid
 - **Effort:** M
 
-### LZP-4 · P3 · Terminal version output omits the owned maintainer footer
+### LZP-4 · P3 · CLI version output omits the owned maintainer footer
 
 - **Area:** Owned-tool CLI
-- **Where:** `src/cli_help.rs`; `tests/cli_help.rs`; `a3c03d15e7c7`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Where:** `src/main.rs`; `src/cli_help.rs`; `tests/cli_help.rs`; `a3c03d15e7c7`; https://github.com/joshuarli/usr/blob/d90ae42ca55055ff4a665b861168ac77ee87feb9/dotfiles/base/.agents/standards/design-cli.md#owned-tools
 - **Problem:** The provenance-verified macOS installation returned success for `less --version` with stdout on a pseudoterminal. Its version response lacked the exact owned maintainer line. The redirected response also had no footer. Terminal version output is a support discovery path.
 - **Recommendation:** Implement both `--version` and the `version` subcommand. Show the same maintainer footer once in both terminal responses. Preserve the existing redirected and structured version formats. Keep `-v` as an alias only where it already means version, and preserve verbose or other meanings elsewhere. Test both required forms on a PTY and under capture.
 - **Fix with:** none
