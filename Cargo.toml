@@ -11,7 +11,7 @@ unicode-width = "0.2"
 [dev-dependencies]
 libc = "=0.2.182"
 tempfile = "3"
-rustybench = "0.4"
+rustybench = "0.6"
 laputa-ptytest = { git = "https://github.com/laputa-systems/ptytest", rev = "7b885f2f21516cdf6f78f7675bc8cf107d33fd26" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
