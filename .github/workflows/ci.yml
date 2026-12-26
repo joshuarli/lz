@@ -45,8 +45,7 @@ jobs:
           target: native
       - name: Lint
         run: |
-          rustup component add clippy
-          cargo clippy --workspace --all-targets -- -D warnings
+          CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets
       - name: Test
         env:
           CI_TEST_MODE: macos

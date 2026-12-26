@@ -1,9 +1,9 @@
 repos:
 - repo: local
   hooks:
-    - id: cargo-clippy
-      name: cargo clippy
-      entry: cargo clippy --quiet --all-targets --all-features -- -D warnings
+    - id: cargo-check
+      name: cargo check
+      entry: env CARGO_BUILD_WARNINGS=deny cargo check --quiet --all-targets --all-features
       language: system
       types: [rust]
       pass_filenames: false

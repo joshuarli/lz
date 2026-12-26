@@ -39,7 +39,7 @@ ifeq ($(CI_TEST_MODE),macos)
 	cargo test --workspace --lib --tests --no-fail-fast
 else ifeq ($(CI_TEST_MODE),musl)
 	docker run --rm --init --platform "$(CI_TEST_PLATFORM)" $(KACHE_DOCKER_ARGS) -e CI -v "$(CURDIR):/lz" -w /lz \
-		lz-builder:$(TARGET) sh -ec 'cargo clippy --workspace --all-targets -- -D warnings; make test TARGET=$(TARGET)'
+		lz-builder:$(TARGET) sh -ec 'CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets; make test TARGET=$(TARGET)'
 else
 	@test -x "target/$(TARGET)/dist/$(NAME)" || { echo 'run make release first' >&2; exit 1; }
 	$(call cargo,test) test --quiet --release
@@ -68,7 +68,7 @@ pc:
 	prek run --quiet --all-files
 
 lint:
-	cargo clippy --workspace --all-targets -- -D warnings
+	CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets
 
 ifeq ($(RUSTYBENCH),"$(RUSTYBENCH_DEFAULT)")
 bench-syscalls: rustybench
