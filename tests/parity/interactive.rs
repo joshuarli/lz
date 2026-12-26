@@ -1,7 +1,7 @@
 use super::{Argument, Case, Event, Result, comparable, first_difference, json};
 use ptytest::{CommandSpec, Deadline, ExitStatus, PtyTest, Scenario, ScreenSnapshot, Size, TestEnv};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -147,7 +147,7 @@ fn screen(snapshot: &ScreenSnapshot) -> Value {
 }
 
 fn files(root: &Path) -> Result<Value> {
-    fn walk(base: &Path, dir: &Path, result: &mut BTreeMap<String, Value>) -> Result<()> {
+    fn walk(base: &Path, dir: &Path, result: &mut serde_json::Map<String, Value>) -> Result<()> {
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
@@ -171,7 +171,7 @@ fn files(root: &Path) -> Result<Value> {
         }
         Ok(())
     }
-    let mut result = BTreeMap::new();
+    let mut result = serde_json::Map::new();
     walk(root, root, &mut result)?;
     Ok(json!(result))
 }
@@ -199,10 +199,14 @@ fn execute_recorded_with_manifest(binary: &Path, case: &Case, manifest: &Path) -
 fn execute_supervised(binary: &Path, case: &Case, manifest: &Path) -> Result<Value> {
     let environment = if case.locale == "C" { TestEnv::hermetic_ascii()? } else { TestEnv::hermetic_utf8(&case.locale)? };
     let mut environment = environment.env("LESSHISTFILE", "-").env("LESSECHO", super::oracle().with_file_name("lessecho"));
-    for (key, value) in &case.env { environment = environment.env(key, value); }
+    let mut env: Vec<_> = case.env.iter().collect();
+    env.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    for (key, value) in env { environment = environment.env(key, value); }
     let world = environment.paths().root().to_owned();
     super::write_fixture(&world.join(std::ffi::OsString::from_vec(case.fixture_name.clone())), &case.fixture)?;
-    for (name, fixture) in &case.files {
+    let mut fixtures: Vec<_> = case.files.iter().collect();
+    fixtures.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    for (name, fixture) in fixtures {
         let path = world.join(name);
         if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
         super::write_auxiliary_fixture(&path, fixture)?;
@@ -354,7 +358,7 @@ pub(crate) fn selftest() -> Result<()> {
     }
     let candidate = std::env::current_exe()?;
     let mut case = Case { id: "selftest".into(), family: "harness".into(), admitted: false, source: "pty".into(), pty_rss_limit: Default::default(), pty_spill_limit: Default::default(),
-        fixture: vec![].into(), fixture_name: b"input".to_vec(), files: BTreeMap::new(), args: vec!["--fixture".into(), "none".into()], env: BTreeMap::new(), size: [40, 8], locale: "C".into(),
+        fixture: vec![].into(), fixture_name: b"input".to_vec(), files: HashMap::new(), args: vec!["--fixture".into(), "none".into()], env: HashMap::new(), size: [40, 8], locale: "C".into(),
         events: vec![Event::Checkpoint { ready: "pro".into(), row: None }, Event::Send { bytes: b"q\n".to_vec() }], trace_check:super::TraceCheck::Captured };
     let mut blocked = case.clone();
     blocked.id = "parallel-timeout".into();
@@ -482,8 +486,8 @@ pub(crate) fn selftest() -> Result<()> {
     if comparable(&oracle_diagnostic) == comparable(&wrong_diagnostic) { return Err("diagnostic identity normalization hid a wrong option".into()); }
     if comparable(&json!({"stdout": b"less --help".to_vec()})) == comparable(&json!({"stdout": b"lz --help".to_vec()})) { return Err("identity normalization escaped its identified location".into()); }
     println!("diagnostic program token normalized only at its identified location; negative controls pass");
-    let expected_diagnostic = super::stdio::redirected(&candidate, &Vec::new().into(), "file", &["--stdio-fixture".into(), "none".into()], b"input", &BTreeMap::new())?;
-    let dropped = super::stdio::redirected(&candidate, &Vec::new().into(), "file", &["--stdio-fixture".into(), "drop-error".into()], b"input", &BTreeMap::new())?;
+    let expected_diagnostic = super::stdio::redirected(&candidate, &Vec::new().into(), "file", &["--stdio-fixture".into(), "none".into()], b"input", &HashMap::new())?;
+    let dropped = super::stdio::redirected(&candidate, &Vec::new().into(), "file", &["--stdio-fixture".into(), "drop-error".into()], b"input", &HashMap::new())?;
     let difference = first_difference(&expected_diagnostic, &dropped, "observation").ok_or("dropped error missed")?;
     if !difference.contains("stderr") { return Err("dropped error detected at wrong observation".into()); }
     println!("detected dropped stderr diagnostic; unknown fields/events rejected");
@@ -553,7 +557,7 @@ pub(super) fn checkpoint_selftest() -> Result<()> {
     let case = Case {
         id:"checkpoint-control".into(),family:"harness".into(),admitted:false,source:"pty".into(),
         pty_rss_limit:Default::default(),pty_spill_limit:Default::default(),
-        fixture:Vec::new().into(),args:Vec::new(),fixture_name:b"input".to_vec(),files:BTreeMap::new(),env:BTreeMap::new(),
+        fixture:Vec::new().into(),args:Vec::new(),fixture_name:b"input".to_vec(),files:HashMap::new(),env:HashMap::new(),
         size:[40,8],locale:"C".into(),events:vec![Event::Checkpoint {ready:"probe".into(),row:Some(0)},Event::Send {bytes:b"q\n".to_vec()}],
         trace_check:super::TraceCheck::Captured,
     };

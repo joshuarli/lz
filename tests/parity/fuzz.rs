@@ -1,7 +1,7 @@
 use super::{Argument, Case, Event, Result, TraceCheck, collect_cases, json, metadata, observe_case, stdio};
 use super::fixtures::Fixture;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -34,7 +34,7 @@ fn generate(seed: u64) -> Case {
         if mask & bit != 0 { flags.push(flag); }
     }
     let mut args = Vec::new();
-    let mut env = BTreeMap::new();
+    let mut env = HashMap::new();
     if flags.len() > 1 {
         if random.choose(2) == 0 { args.push(Argument::Text(flags)); }
         else { env.insert("LESS".into(), flags); }
@@ -55,7 +55,7 @@ fn generate(seed: u64) -> Case {
         if malformed { fixture.push(0xff); }
         fixture.push(b'\n');
     }
-    let mut files = BTreeMap::new();
+    let mut files = HashMap::new();
     files.insert("second".into(), fixture.clone().into());
     args.push(Argument::from("second"));
     let mut top = 1usize;
@@ -255,16 +255,20 @@ impl ReductionPart {
             Self::Arguments => { case.args.drain(range); }
             Self::FixtureBytes => if let Fixture::Bytes(bytes) = &mut case.fixture { bytes.drain(range); },
             Self::Environment => {
-                let keys: Vec<_> = case.env.keys().skip(range.start).take(range.len()).cloned().collect();
-                for key in keys { case.env.remove(&key); }
+                let mut keys: Vec<_> = case.env.keys().cloned().collect();
+                keys.sort_unstable();
+                for key in keys.into_iter().skip(range.start).take(range.len()) { case.env.remove(&key); }
             }
             Self::AuxiliaryFiles => {
-                let keys: Vec<_> = case.files.keys().skip(range.start).take(range.len()).cloned().collect();
-                for key in keys { case.files.remove(&key); }
+                let mut keys: Vec<_> = case.files.keys().cloned().collect();
+                keys.sort_unstable();
+                for key in keys.into_iter().skip(range.start).take(range.len()) { case.files.remove(&key); }
             }
             Self::AuxiliaryBytes => {
                 let mut offset = 0;
-                for fixture in case.files.values_mut() {
+                let mut files: Vec<_> = case.files.iter_mut().collect();
+                files.sort_unstable_by(|a, b| a.0.cmp(b.0));
+                for (_, fixture) in files {
                     if let Fixture::Bytes(bytes) = fixture {
                         let end = offset + bytes.len();
                         if range.start < end && range.end > offset {
@@ -281,7 +285,9 @@ impl ReductionPart {
             Self::NumberedMarkers => RecipeComponent::NumberedMarkers.remove(&mut case.fixture, range),
             Self::AuxiliaryRecipe(component) => {
                 let mut offset = 0;
-                for fixture in case.files.values_mut() {
+                let mut files: Vec<_> = case.files.iter_mut().collect();
+                files.sort_unstable_by(|a, b| a.0.cmp(b.0));
+                for (_, fixture) in files {
                     let end = offset + component.len(fixture);
                     if range.start < end && range.end > offset {
                         component.remove(fixture, range.start.saturating_sub(offset)..range.end.min(end) - offset);
@@ -338,7 +344,7 @@ pub(super) fn run(args: &[String], reference: &Path, candidate: &Path) -> Result
     let mut seed = 0u64;
     let mut count = 50usize;
     let mut oracle_only = false;
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = HashSet::new();
     let mut options = args.iter();
     while let Some(option) = options.next() {
         if !seen.insert(option) { return Err("duplicate fuzz option".into()); }
@@ -395,20 +401,20 @@ pub(super) fn run(args: &[String], reference: &Path, candidate: &Path) -> Result
                     let (repeat_suffix, observation, suffix_attempts) = reduce_part(&repeat_unit, &observation, ReductionPart::RepeatSuffix, |case| observe_case(reference, candidate, case));
                     let (numbered_lines, observation, line_attempts) = reduce_part(&repeat_suffix, &observation, ReductionPart::NumberedLines, |case| observe_case(reference, candidate, case));
                     let (mut minimized, mut observation, marker_attempts) = reduce_part(&numbered_lines, &observation, ReductionPart::NumberedMarkers, |case| observe_case(reference, candidate, case));
-                    let mut auxiliary_recipe_attempts = BTreeMap::new();
+                    let mut auxiliary_recipe_attempts = HashMap::new();
                     for (name, component) in AUXILIARY_RECIPE_COMPONENTS {
                         let (next, result, attempts) = reduce_part(&minimized, &observation, ReductionPart::AuxiliaryRecipe(component), |case| observe_case(reference, candidate, case));
                         minimized = next;
                         observation = result;
                         auxiliary_recipe_attempts.insert(name, attempts);
                     }
-                    let auxiliary_recipe_sizes = |case: &Case| AUXILIARY_RECIPE_COMPONENTS.into_iter().map(|(name, component)| (name, ReductionPart::AuxiliaryRecipe(component).len(case))).collect::<BTreeMap<_, _>>();
+                    let auxiliary_recipe_sizes = |case: &Case| AUXILIARY_RECIPE_COMPONENTS.into_iter().map(|(name, component)| (name, ReductionPart::AuxiliaryRecipe(component).len(case))).collect::<HashMap<_, _>>();
                     fs::write(directory.join("minimized-case.json"), serde_json::to_vec_pretty(&minimized)?)?;
                     save(&directory.join("minimized-observation.json.gz"), &observation)?;
                     fs::write(directory.join("reduction.json"), serde_json::to_vec_pretty(&json!({"reproduced":true,"attempts":{"events":event_attempts,"arguments":argument_attempts,"fixture":fixture_attempts,"environment":environment_attempts,"auxiliary_files":auxiliary_attempts,"auxiliary_bytes":auxiliary_byte_attempts,"repeat_count":repeat_attempts,"repeat_unit":unit_attempts,"repeat_suffix":suffix_attempts,"numbered_lines":line_attempts,"numbered_markers":marker_attempts,"auxiliary_recipes":auxiliary_recipe_attempts},"original_auxiliary_recipe_sizes":auxiliary_recipe_sizes(case),"minimized_auxiliary_recipe_sizes":auxiliary_recipe_sizes(&minimized),"original_numbered_lines":ReductionPart::NumberedLines.len(case),"minimized_numbered_lines":ReductionPart::NumberedLines.len(&minimized),"original_numbered_markers":ReductionPart::NumberedMarkers.len(case),"minimized_numbered_markers":ReductionPart::NumberedMarkers.len(&minimized),"original_repeat_unit_bytes":ReductionPart::RepeatUnit.len(case),"minimized_repeat_unit_bytes":ReductionPart::RepeatUnit.len(&minimized),"original_repeat_suffix_bytes":ReductionPart::RepeatSuffix.len(case),"minimized_repeat_suffix_bytes":ReductionPart::RepeatSuffix.len(&minimized),"original_repetitions":ReductionPart::RepeatCount.len(case),"minimized_repetitions":ReductionPart::RepeatCount.len(&minimized),"original_auxiliary_bytes":ReductionPart::AuxiliaryBytes.len(case),"minimized_auxiliary_bytes":ReductionPart::AuxiliaryBytes.len(&minimized),"original_auxiliary_files":case.files.len(),"minimized_auxiliary_files":minimized.files.len(),"original_environment":case.env.len(),"minimized_environment":minimized.env.len(),"original_events":case.events.len(),"minimized_events":minimized.events.len(),"original_arguments":case.args.len(),"minimized_arguments":minimized.args.len(),"original_fixture_bytes":ReductionPart::FixtureBytes.len(case),"minimized_fixture_bytes":ReductionPart::FixtureBytes.len(&minimized)}))?)?;
                 } else {
                     save(&directory.join("reproduction-observation.json.gz"), &reproduced)?;
-                    fs::write(directory.join("reduction.json"), serde_json::to_vec_pretty(&json!({"reproduced":false,"attempts":{"events":0,"arguments":0,"fixture":0,"environment":0,"auxiliary_files":0,"auxiliary_bytes":0,"repeat_count":0,"repeat_unit":0,"repeat_suffix":0,"numbered_lines":0,"numbered_markers":0,"auxiliary_recipes":AUXILIARY_RECIPE_COMPONENTS.into_iter().map(|(name, _)| (name, 0)).collect::<BTreeMap<_, _>>()},"reason":"failure signature changed or belongs to the oracle; original failure remains strict"}))?)?;
+                    fs::write(directory.join("reduction.json"), serde_json::to_vec_pretty(&json!({"reproduced":false,"attempts":{"events":0,"arguments":0,"fixture":0,"environment":0,"auxiliary_files":0,"auxiliary_bytes":0,"repeat_count":0,"repeat_unit":0,"repeat_suffix":0,"numbered_lines":0,"numbered_markers":0,"auxiliary_recipes":AUXILIARY_RECIPE_COMPONENTS.into_iter().map(|(name, _)| (name, 0)).collect::<HashMap<_, _>>()},"reason":"failure signature changed or belongs to the oracle; original failure remains strict"}))?)?;
                 }
             }
             break;
@@ -513,6 +519,23 @@ pub(super) fn selftest() -> Result<()> {
     input_case.fixture = b"abXcd\n".to_vec().into();
     input_case.env = [("AAA_UNUSED".into(), "one".into()), ("LZ_REDUCE_REQUIRED".into(), "yes".into()), ("ZZZ_UNUSED".into(), "two".into())].into();
     input_case.files = [("aaa".into(), b"unused".to_vec().into()), ("needed".into(), b"abZcd\n".to_vec().into()), ("zzz".into(), b"unused".to_vec().into())].into();
+    let mut reordered = input_case.clone();
+    reordered.env = [("ZZZ_UNUSED".into(), "two".into()), ("LZ_REDUCE_REQUIRED".into(), "yes".into()), ("AAA_UNUSED".into(), "one".into())].into();
+    reordered.files = [("zzz".into(), b"unused".to_vec().into()), ("needed".into(), b"abZcd\n".to_vec().into()), ("aaa".into(), b"unused".to_vec().into())].into();
+    let serialized = serde_json::to_string(&input_case)?;
+    if serialized != serde_json::to_string(&reordered)? { return Err("case serialization depends on map order".into()); }
+    let files_start = serialized.find("\"files\":").ok_or("missing serialized files")?;
+    let env_start = serialized.find("\"env\":").ok_or("missing serialized environment")?;
+    let files = &serialized[files_start..env_start];
+    let env = &serialized[env_start..];
+    let file_keys = [files.find("\"aaa\""), files.find("\"needed\""), files.find("\"zzz\"")];
+    let env_keys = [env.find("\"AAA_UNUSED\""), env.find("\"LZ_REDUCE_REQUIRED\""), env.find("\"ZZZ_UNUSED\"")];
+    if file_keys.contains(&None) || env_keys.contains(&None) || !file_keys.is_sorted() || !env_keys.is_sorted() {
+        return Err("serialized case keys are not sorted".into());
+    }
+    ReductionPart::Environment.remove(&mut reordered, 0..1);
+    ReductionPart::AuxiliaryFiles.remove(&mut reordered, 0..1);
+    if reordered.env.contains_key("AAA_UNUSED") || reordered.files.contains_key("aaa") { return Err("reducer did not remove the first sorted keys".into()); }
     let conditional = control.path().join("conditional");
     fs::write(&conditional, format!("#!/bin/sh\nrequired=0\nfor argument do [ \"$argument\" = --required ] && required=1; done\nIFS= read -r content < input || :\nauxiliary=\nif [ -f needed ]; then IFS= read -r auxiliary < needed || :; fi\nfault=none\ncase \"$content:$auxiliary\" in *X*:*Z*) [ \"$required\" = 1 ] && [ \"$LZ_REDUCE_REQUIRED\" = yes ] && fault=attribute;; esac\nexec '{quoted}' --fixture \"$fault\"\n"))?;
     fs::set_permissions(&conditional, fs::Permissions::from_mode(0o700))?;
