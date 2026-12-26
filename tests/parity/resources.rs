@@ -128,7 +128,7 @@ pub(super) fn reaped_peak(usage: &libc::rusage) -> io::Result<u64> {
 
 pub(super) fn selftest() -> Result<()> {
     use super::{Argument, Case, Event, TraceCheck, json};
-    use std::collections::BTreeMap;
+    use std::collections::HashMap;
     use std::os::unix::fs::PermissionsExt;
     let control = super::stdio::world()?;
     let executable = std::env::current_exe()?;
@@ -141,7 +141,7 @@ pub(super) fn selftest() -> Result<()> {
     let mut case = Case {
         id: "rss-control".into(), family:"harness".into(), admitted:false, source:"pty-pipe".into(),
         pty_rss_limit: RssLimit::default(), pty_spill_limit: Default::default(), fixture: b"owned data\n".to_vec().into(), args: Vec::<Argument>::new(),
-        fixture_name:b"input".to_vec(), files:BTreeMap::new(), env:BTreeMap::new(), size:[40,8], locale:"C".into(),
+        fixture_name:b"input".to_vec(), files:HashMap::new(), env:HashMap::new(), size:[40,8], locale:"C".into(),
         events:vec![Event::Checkpoint {ready:"probe".into(),row:None},Event::Send {bytes:vec![b'q']}],
         trace_check:TraceCheck::Captured,
     };

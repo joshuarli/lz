@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io;
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -70,10 +70,12 @@ fn wait(child: &mut Child, paths: &[PathBuf]) -> io::Result<ExitStatus> {
     }
 }
 
-pub(crate) fn redirected(binary: &Path, fixture_data: &super::Fixture, source: &str, args: &[OsString], fixture_name: &[u8], files: &BTreeMap<String, super::Fixture>) -> super::Result<Value> {
+pub(crate) fn redirected(binary: &Path, fixture_data: &super::Fixture, source: &str, args: &[OsString], fixture_name: &[u8], files: &HashMap<String, super::Fixture>) -> super::Result<Value> {
     let dir = world()?;
     let cwd = dir.path();
     let fixture = cwd.join(OsString::from_vec(fixture_name.to_vec()));
+    let mut files: Vec<_> = files.iter().collect();
+    files.sort_unstable_by(|a, b| a.0.cmp(b.0));
     for (name, data) in files {
         let path = cwd.join(name);
         if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }

@@ -10,7 +10,7 @@ mod shards;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -77,13 +77,24 @@ struct Case {
     fixture: Fixture,
     args: Vec<Argument>,
     fixture_name: Vec<u8>,
-    files: BTreeMap<String, Fixture>,
-    env: BTreeMap<String, String>,
+    #[serde(serialize_with = "serialize_sorted")]
+    files: HashMap<String, Fixture>,
+    #[serde(serialize_with = "serialize_sorted")]
+    env: HashMap<String, String>,
     size: [u16; 2],
     locale: String,
     events: Vec<Event>,
     #[serde(default)]
     trace_check: TraceCheck,
+}
+
+fn serialize_sorted<S: serde::Serializer, V: Serialize>(map: &HashMap<String, V>, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let mut entries: Vec<_> = map.iter().collect();
+    entries.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    let mut output = serializer.serialize_map(Some(entries.len()))?;
+    for (key, value) in entries { output.serialize_entry(key, value)?; }
+    output.end()
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -125,7 +136,7 @@ enum Event {
 
 fn cases() -> Result<Vec<Case>> {
     let cases: Vec<Case> = serde_json::from_slice(&fs::read(root().join("tests/parity/cases.json"))?)?;
-    let mut ids = BTreeSet::new();
+    let mut ids = HashSet::new();
     for case in &cases {
         if case.id.is_empty() || !case.id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') || !ids.insert(&case.id) {
             return Err(format!("invalid/duplicate case ID {}", case.id).into());

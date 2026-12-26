@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::io;
 
 const MAX_SPILL: u64 = 2 * 1024 * 1024 * 1024;
@@ -26,7 +26,7 @@ pub(super) fn retained_bytes(pid: u32) -> io::Result<u64> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(error),
     };
-    let mut seen = BTreeSet::new();
+    let mut seen = HashSet::new();
     let mut total = 0u64;
     for descriptor in descriptors {
         let descriptor = descriptor?;
@@ -106,7 +106,7 @@ pub(super) fn retained_bytes(pid: u32) -> io::Result<u64> {
             return Err(io::Error::other("invalid Darwin descriptor-list byte count"));
         }
         descriptors.truncate(count as usize / std::mem::size_of::<libc::proc_fdinfo>());
-        let mut seen = BTreeSet::new();
+        let mut seen = HashSet::new();
         let mut total = 0u64;
         for descriptor in &descriptors {
             if descriptor.proc_fdtype != libc::PROX_FDTYPE_VNODE as u32 { continue; }

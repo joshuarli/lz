@@ -1,5 +1,5 @@
 use super::{Case, Result, Value, json, root};
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ pub(crate) fn write_report(path: &Path, report: &Value) -> Result<()> {
 
 fn assemble(reports: Vec<Value>, cases: &[Case], metadata: &Value, kind: &str) -> Result<Value> {
     if reports.len() != COUNT { return Err("incomplete shard set".into()); }
-    let mut results = BTreeMap::new();
+    let mut results = HashMap::new();
     for (index, mut report) in reports.into_iter().enumerate() {
         if report["metadata"] != *metadata || report["candidate_kind"] != kind { return Err("stale shard evidence".into()); }
         let shard_results = std::mem::take(report["results"].as_array_mut().ok_or("invalid shard results")?);

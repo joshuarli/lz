@@ -181,7 +181,7 @@ fn run() -> Result<ExitAction, String> {
         options::Action::Stop => return Ok(ExitAction::Success),
         options::Action::Page => {}
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = std::collections::HashSet::new();
     args.filenames.retain(|filename| {
         seen.insert(file_identity(filename))
     });
