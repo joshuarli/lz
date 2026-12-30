@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/lz",
+    "id": "LZP-3"
+  },
+  "title": "Verify benchmark cleanup and input identity",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Fixture cleanup is best effort and runs do not verify leftover processes or record complete artifact and host identity; stale state can obscure a regression.",
+  "recommendation": "Verify cleanup and capture the minimum artifact, source and host identity needed to reproduce a run.",
+  "scope": [
+    "benches/bench.rs",
+    "benches/driver.py"
+  ]
+}

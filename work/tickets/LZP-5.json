@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/lz",
+    "id": "LZP-5"
+  },
+  "title": "Admit or retire four parked parity probe cases",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Four parity cases from the November parity campaign exist only on those branches: `invocation-line-number-width-negative`, `invocation-tab-large-raw`, `search-posix-non-boundary-edge` (a retained musl non-boundary mismatch) and `integrations-lessopen-suspend` (a helper suspension reproducer). None is in master's `cases.json`, so these behaviours are unchecked. Where: `tests/parity/cases.json`; branches `parity/s04ah-negative`, `parity/s04ai-large-raw`, `parity/s08h-nonboundary`, `parity/s11l-suspend`.",
+  "recommendation": "Rebase each branch onto master, run its group with `make parity-test`, then either admit the case or record why the behaviour is out of scope in `docs/parity.md`. Delete each branch when done.",
+  "scope": [
+    "tests/parity/cases.json"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/lz",
+    "id": "LZP-2"
+  },
+  "title": "Establish valid comparative performance gates and attribution",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The baseline has synthetic results without interleaved reference comparisons or budgets; CPU, memory, I/O and trace attribution for pager journeys is incomplete, so a regression can go undetected.",
+  "recommendation": "Define matched reference budgets and host-valid interleaved runs, then document low-overhead profiling and syscall attribution for each journey.",
+  "scope": [
+    "benches/baseline.json",
+    "benches/driver.py",
+    "Makefile"
+  ]
+}
