@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/lz",
+    "id": "LZP-1"
+  },
+  "title": "Measure complete pager journeys and resource growth",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The synthetic library benchmarks do not verify completed interactive or redirected pager work, startup, memory growth, or long-line and stream behavior; regressions in those outcomes can be missed.",
+  "recommendation": "Add representative end-to-end workloads with output or terminal oracles and scoped resource measurements.",
+  "scope": [
+    "benches/bench.rs",
+    "docs/benchmarks.md"
+  ]
+}
